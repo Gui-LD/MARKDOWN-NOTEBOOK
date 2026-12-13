@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bloco de notas Markdown</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📝</text></svg>">
+<style>
+:root{--bg:#eef0f3;--panel:#fff;--ink:#17202e;--mute:#5d6778;--line:#d5dae2;--soft:#f4f6f8;--acc:#0b6e69;--accink:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#10151c;--panel:#19212b;--ink:#e6ebf2;--mute:#94a0b2;--line:#2c3745;--soft:#131a23;--acc:#4cc2ba;--accink:#06201e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.app{display:flex;flex-direction:column;gap:10px;height:100vh;height:100dvh;max-width:1400px;margin:0 auto;padding:14px 16px}
+header,.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+h1.title{font-size:17px;margin:0 auto 0 0}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;height:36px;padding:0 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.modes{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px}
+.modes button{border:0;height:30px;background:transparent;color:var(--mute);font-weight:600}
+.modes button[aria-pressed=true]{background:var(--acc);color:var(--accink)}
+.bar button{min-width:36px;padding:0 10px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+main.edit,main.view{grid-template-columns:minmax(0,1fr)}
+main.edit #preview,main.view #src{display:none}
+#src,#preview{width:100%;height:100%;min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+#src{resize:none;color:var(--ink);font:14.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:2}
+footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 16px;color:var(--mute);font-size:12.5px}
+@media(max-width:700px){
+.app{padding:8px}
+.modes [data-m=split]{display:none}
+.bar{flex-wrap:nowrap;overflow-x:auto}
+.bar button{flex:0 0 auto}
+}
+</style>
+<style id="mdcss">
+.md{line-height:1.65;overflow-wrap:anywhere}
+.md>:first-child{margin-top:0}
+.md h1,.md h2,.md h3,.md h4,.md h5,.md h6{line-height:1.25;margin:1.4em 0 .6em}
+.md h1,.md h2{border-bottom:1px solid #8885;padding-bottom:.25em}
+.md h1{font-size:1.85em}.md h2{font-size:1.45em}.md h3{font-size:1.2em}
+.md code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:#8882;border-radius:5px;padding:.12em .35em}
+.md pre{background:#8881;border:1px solid #8884;border-radius:9px;padding:12px 14px;overflow:auto;line-height:1.5}
+.md pre code{background:none;padding:0;overflow-wrap:normal}
+.md blockquote{margin:1em 0;padding:.1em 1em;border-left:4px solid #8886;opacity:.85}
+.md a{color:#0b8f88}
+.md img{max-width:100%}
+.md hr{border:0;border-top:2px solid #8884;margin:1.6em 0}
+.md table{display:block;overflow-x:auto;border-collapse:collapse}
+.md th,.md td{border:1px solid #8886;padding:5px 11px}
+.md li.task{list-style:none;margin-left:-1.4em}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <h1 class="title"><span aria-hidden="true">📝</span> Bloco de notas</h1>
+  <div class="modes" role="group" aria-label="Modo de visualização">
+    <button data-m="edit">Editar</button><button data-m="split">Dividido</button><button data-m="view">Prévia</button>
+  </div>
+  <button id="new">Novo</button>
+  <button id="openbtn">Abrir</button>
+  <button id="savemd">⬇️ .md</button>
+  <button id="savehtml">⬇️ .html</button>
+  <input type="file" id="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+</header>
+<div class="bar" id="bar" role="toolbar" aria-label="Formatação">
+  <button data-a="h" title="Título (repita para mudar o nível)">Título</button>
+  <button data-a="b" title="Negrito (Ctrl+B)"><b>N</b></button>
+  <button data-a="i" title="Itálico (Ctrl+I)"><i>I</i></button>
+  <button data-a="s" title="Tachado"><s>T</s></button>
+  <button data-a="ul">• Lista</button>
+  <button data-a="ol">1. Lista</button>
+  <button data-a="task">☑ Tarefas</button>
+  <button data-a="quote">❝ Citação</button>
+  <button data-a="code">&lt;/&gt; Código</button>
+  <button data-a="block">{ } Bloco</button>
+  <button data-a="link">🔗 Link</button>
+</div>
+<main id="main">
+  <textarea id="src" aria-label="Texto em Markdown" placeholder="Escreva em Markdown…"></textarea>
+  <article id="preview" class="md" aria-label="Prévia" tabindex="0"></article>
+</main>
+<footer><span id="count"></span><span id="status" role="status"></span></footer>
+</div>
+
+<script id="parser">
+"use strict";
+/* Conversor de Markdown. Todo HTML digitado é escapado. */
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function safeUrl(u){
+  const scheme=/^([a-z][a-z0-9+.-]*):/i.exec(u.replace(/[\u0000- ]/g,''));
+  return !scheme||/^(https?|mailto|tel)$/i.test(scheme[1])||/^data:image\/(png|jpe?g|gif|webp);/i.test(u)?u:'#';
+}
+function inline(src){
+  const stash=[],keep=h=>'\u0000'+(stash.push(h)-1)+'\u0000';
+  let s=src
+    .replace(/(`+)([\s\S]*?[^`])\1(?!`)|\\([!-\/:-@\[-`{-~])/g,(m,tick,code,ch)=>
+      keep(ch?esc(ch):'<code>'+esc(code.replace(/^ (.*) $/,'$1'))+'</code>'));
+  s=esc(s);
+  s=s.replace(/(!?)\[([^\[\]]*)\]\(\s*((?:[^\s()]|\([^\s()]*\))+)(?:\s+&quot;(.*?)&quot;)?\s*\)/g,(m,img,text,url,title)=>{
+    const u=safeUrl(url),t=title?` title="${title}"`:'';
+    if(img)return keep(`<img src="${u}" alt="${text}"${t}>`);
+    return keep(`<a href="${u}"${t} target="_blank" rel="noopener noreferrer">`)+text+keep('</a>');
+  });
+  s=s.replace(/&lt;((?:https?:\/\/|mailto:)[^\s]*?)&gt;|\bhttps?:\/\/[^\s\u0000]*[^\s\u0000.,;:!?)\]'*_~]/g,(m,angle)=>{
+    const u=angle||m;return keep(`<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+  });
+  s=s.replace(/\*\*(?=\S)([\s\S]*?\S\**)\*\*/g,'<strong>$1</strong>')
+     .replace(/(^|[^\p{L}\p{N}_])__(?=\S)([\s\S]*?\S)__(?![\p{L}\p{N}_])/gu,'$1<strong>$2</strong>')
+     .replace(/\*(?=[^\s*])([^*]*?[^\s*])\*/g,'<em>$1</em>')
+     .replace(/(^|[^\p{L}\p{N}_])_(?=[^\s_])([^_]*?[^\s_])_(?![\p{L}\p{N}_])/gu,'$1<em>$2</em>')
+     .replace(/~~(?=\S)([\s\S]*?\S)~~/g,'<del>$1</del>')
+     .replace(/(?: {2,}|\\)\n/g,'<br>\n');
+  while(s.includes('\u0000'))s=s.replace(/\u0000(\d+)\u0000/g,(m,i)=>stash[i]);
+  return s;
+}
+const RE={
+  fence:/^ {0,3}(`{3,}|~{3,})\s*([^`\s]*)[^`]*$/,
+  head:/^ {0,3}(#{1,6})(?:\s+|$)(.*)$/,
+  hr:/^ {0,3}([-*_])(?:\s*\1){2,}\s*$/,
+  quote:/^ {0,3}> ?/,
+  item:/^( *)([-*+]|\d{1,9}[.)])( +|$)(.*)$/,
+  sep:/^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
+};
+const indentOf=l=>l.length-l.replace(/^ +/,'').length;
+const cells=l=>l.trim().replace(/^\||(?<!\\)\|$/g,'').split(/(?<!\\)\|/).map(c=>c.trim().replace(/\\\|/g,'|'));
+const isTable=(L,i)=>L[i].includes('|')&&i+1<L.length&&L[i+1].includes('-')&&RE.sep.test(L[i+1])&&cells(L[i]).length===cells(L[i+1]).length;
+const startsBlock=(L,i)=>RE.fence.test(L[i])||RE.head.test(L[i])||RE.hr.test(L[i])||RE.quote.test(L[i])||/^ {0,3}([-*+]|1[.)]) +\S/.test(L[i])||isTable(L,i);
+
+function blocks(L,depth=0,tight=false){
+  const out=[];let i=0,m;
+  while(i<L.length){
+    const line=L[i];
+    if(!line.trim()){i++;continue}
+    if(m=RE.fence.exec(line)){
+      const mark=m[1],lang=m[2],pad=indentOf(line),code=[];
+      const end=new RegExp('^ {0,3}'+mark[0]+'{'+mark.length+',}\\s*$');
+      for(i++;i<L.length&&!end.test(L[i]);i++)code.push(L[i].slice(Math.min(pad,indentOf(L[i]))));
+      i++;
+      out.push(`<pre><code${lang?` class="language-${esc(lang)}"`:''}>${esc(code.join('\n'))}</code></pre>`);
+    }else if(m=RE.head.exec(line)){
+      const n=m[1].length;
+      out.push(`<h${n}>${inline(m[2].replace(/(^|\s)#+\s*$/,'').trim())}</h${n}>`);i++;
+    }else if(RE.hr.test(line)){out.push('<hr>');i++}
+    else if(RE.quote.test(line)&&depth<12){
+      const q=[];
+      while(i<L.length&&(RE.quote.test(L[i])||(L[i].trim()&&q.length&&q[q.length-1].trim()&&!startsBlock(L,i))))q.push(L[i++].replace(RE.quote,''));
+      out.push(`<blockquote>${blocks(q,depth+1)}</blockquote>`);
+    }else if((m=RE.item.exec(line))&&depth<12){
+      const base=m[1].length,ordered=/\d/.test(m[2]),start=parseInt(m[2],10),items=[];
+      let loose=false;
+      const sibling=l=>{const x=RE.item.exec(l);return x&&!RE.hr.test(l)&&x[1].length<=base+1&&/\d/.test(x[2])===ordered?x:null};
+      while(i<L.length&&(m=sibling(L[i]))){
+        const col=m[1].length+m[2].length+Math.min(m[3].length||1,4),body=[m[4]];
+        for(i++;i<L.length;i++){
+          const l=L[i];
+          if(!l.trim()){
+            let j=i+1;while(j<L.length&&!L[j].trim())j++;
+            if(j<L.length&&indentOf(L[j])>base+1){body.push('');continue}
+            if(j<L.length&&sibling(L[j])){loose=true;i=j}
+            break;
+          }
+          if(indentOf(l)>base+1)body.push(l.slice(Math.min(col,indentOf(l))));
+          else if(!sibling(l)&&!startsBlock(L,i)&&body[body.length-1])body.push(l);
+          else break;
+        }
+        items.push(body);
+      }
+      const tag=ordered?'ol':'ul';
+      const lis=items.map(body=>{
+        const task=/^\[([ xX])\](?: +|$)/.exec(body[0]);
+        if(task)body[0]=body[0].slice(task[0].length);
+        const box=task?`<input type="checkbox" disabled${task[1]===' '?'':' checked'}> `:'';
+        return `<li${task?' class="task"':''}>${box}${blocks(body,depth+1,!loose)}</li>`;
+      });
+      out.push(`<${tag}${ordered&&start!==1?` start="${start}"`:''}>\n${lis.join('\n')}\n</${tag}>`);
+    }else if(isTable(L,i)){
+      const head=cells(line),align=cells(L[i+1]).map(c=>c.endsWith(':')?(c.startsWith(':')?'center':'right'):'');
+      const row=(tag,c)=>'<tr>'+head.map((_,k)=>`<${tag}${align[k]?` style="text-align:${align[k]}"`:''}>${inline(c[k]||'')}</${tag}>`).join('')+'</tr>';
+      const rows=[];
+      for(i+=2;i<L.length&&L[i].trim()&&L[i].includes('|');i++)rows.push(row('td',cells(L[i])));
+      out.push(`<table><thead>${row('th',head)}</thead><tbody>${rows.join('')}</tbody></table>`);
+    }else{
+      const p=[line];
+      for(i++;i<L.length&&L[i].trim()&&!startsBlock(L,i);i++)p.push(L[i]);
+      const h=inline(p.map(l=>l.replace(/^\s+/,'')).join('\n').trimEnd());
+      out.push(tight?h:`<p>${h}</p>`);
+    }
+  }
+  return out.join('\n');
+}
+const markdown=src=>blocks(src.replace(/\u0000/g,'').replace(/\r\n?/g,'\n').replace(/\t/g,'    ').split('\n'));
+</script>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}};
+const src=$('#src'),preview=$('#preview'),main=$('#main'),status=$('#status');
+const SAMPLE=`# Minha nota
+
+Escreva de um lado e veja o resultado do outro. O texto é **salvo sozinho** neste navegador.
+
+## Listas
+
+- Negrito, *itálico* e ~~tachado~~
+- Listas aninhadas:
+  1. primeiro
+  2. segundo
+- [x] tarefa feita
+- [ ] tarefa pendente
+
+## Código
+
+Use \`código na linha\` ou um bloco:
+
+\`\`\`js
+function ola(nome) {
+  return "Olá, " + nome + "!";
+}
+\`\`\`
+
+> Dica: Ctrl+B deixa em negrito e Ctrl+S baixa o .md.
+`;
+
+/* ---------- prévia e salvamento ---------- */
+let pending=0,saveTimer=0;
+function render(){
+  pending=0;
+  preview.innerHTML=markdown(src.value);
+  const words=(src.value.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)||[]).length;
+  $('#count').textContent=`${words} ${words===1?'palavra':'palavras'} · ${src.value.length} caracteres`;
+}
+function save(){
+  clearTimeout(saveTimer);saveTimer=0;
+  status.textContent=store.set('nota-md',src.value)?'Salvo neste navegador':'Não foi possível salvar aqui. Baixe o .md para não perder o texto.';
+}
+src.addEventListener('input',()=>{
+  if(!pending)pending=requestAnimationFrame(render);
+  status.textContent='Salvando…';
+  clearTimeout(saveTimer);saveTimer=setTimeout(save,400);
+});
+addEventListener('pagehide',()=>{if(saveTimer)save()});
+
+/* rolagem proporcional: o editor conduz a prévia */
+src.addEventListener('scroll',()=>{
+  if(!main.classList.contains('split'))return;
+  const r=src.scrollTop/(src.scrollHeight-src.clientHeight||1);
+  preview.scrollTop=r*(preview.scrollHeight-preview.clientHeight);
+});
+
+/* ---------- modos ---------- */
+const narrow=matchMedia('(max-width:700px)');
+function setMode(m){
+  if(!['edit','split','view'].includes(m))m='split';
+  if(m==='split'&&narrow.matches)m='edit';
+  main.className=m;
+  for(const b of document.querySelectorAll('.modes button'))b.setAttribute('aria-pressed',b.dataset.m===m);
+  $('#bar').hidden=m==='view';
+  $('#bar').style.display=m==='view'?'none':'';
+}
+$('.modes').onclick=e=>{const b=e.target.closest('button');if(b){setMode(b.dataset.m);store.set('nota-modo',b.dataset.m)}};
+narrow.addEventListener('change',()=>setMode(store.get('nota-modo')));
+
+/* ---------- formatação ---------- */
+/* insertText mantém o Ctrl+Z funcionando */
+function replace(a,b,text,selA,selB){
+  src.focus();src.setSelectionRange(a,b);
+  const ok=text?document.execCommand('insertText',false,text):document.execCommand('delete');
+  if(!ok){src.setRangeText(text,a,b,'end');src.dispatchEvent(new Event('input'))}
+  src.setSelectionRange(selA,selB??selA);
+}
+function wrap(mark,hint){
+  const a=src.selectionStart,b=src.selectionEnd,v=src.value,n=mark.length;
+  if(v.slice(a-n,a)===mark&&v.slice(b,b+n)===mark){replace(a-n,b+n,v.slice(a,b),a-n,b-n);return}
+  const sel=v.slice(a,b)||hint;
+  replace(a,b,mark+sel+mark,a+n,a+n+sel.length);
+}
+function lines(fn){
+  const v=src.value,a=src.selectionStart,b=src.selectionEnd;
+  const from=v.lastIndexOf('\n',a-1)+1;
+  let to=v.indexOf('\n',b>a&&v[b-1]==='\n'?b-1:b);if(to<0)to=v.length;
+  const text=fn(v.slice(from,to).split('\n')).join('\n');
+  replace(from,to,text,a===b?from+text.length:from,from+text.length);
+}
+function prefix(re,make){
+  lines(L=>L.every(l=>re.test(l))?L.map(l=>l.replace(re,'')):L.map((l,i)=>make(i)+l.replace(/^(\s*)([-*+] (\[[ xX]\] )?|\d+[.)] |> )/,'$1')));
+}
+const ACTIONS={
+  h:()=>lines(L=>L.map(l=>{const m=/^(#{1,6}) /.exec(l),n=m?m[1].length:0;return (n>=3?'':'#'.repeat(n+1)+' ')+l.slice(n?n+1:0)})),
+  b:()=>wrap('**','negrito'),
+  i:()=>wrap('*','itálico'),
+  s:()=>wrap('~~','tachado'),
+  code:()=>wrap('`','código'),
+  ul:()=>prefix(/^[-*+] (?!\[[ xX]\])/,()=>'- '),
+  ol:()=>prefix(/^\d+[.)] /,i=>(i+1)+'. '),
+  task:()=>prefix(/^[-*+] \[[ xX]\] /,()=>'- [ ] '),
+  quote:()=>prefix(/^> ?/,()=>'> '),
+  block(){
+    const a=src.selectionStart,b=src.selectionEnd,v=src.value,sel=v.slice(a,b)||'código';
+    const before=a&&v[a-1]!=='\n'?'\n':'',after=v[b]&&v[b]!=='\n'?'\n':'';
+    const start=a+before.length+4;
+    replace(a,b,before+'```\n'+sel+'\n```'+after,start,start+sel.length);
+  },
+  link(){
+    const a=src.selectionStart,b=src.selectionEnd,sel=src.value.slice(a,b)||'texto';
+    const url=a+sel.length+3;
+    replace(a,b,`[${sel}](https://)`,url,url+8);
+  }
+};
+$('#bar').onmousedown=e=>e.preventDefault();
+$('#bar').onclick=e=>{const b=e.target.closest('button');if(b)ACTIONS[b.dataset.a]()};
+
+let escaped=false;
+src.addEventListener('keydown',e=>{
+  const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
+  if(mod&&!e.altKey&&(k==='b'||k==='i')){e.preventDefault();ACTIONS[k]();return}
+  if(e.key==='Escape'){escaped=true;return}
+  /* Tab recua o texto; Esc e depois Tab sai do editor */
+  if(e.key==='Tab'&&!mod&&!e.altKey){
+    if(escaped){escaped=false;return}
+    e.preventDefault();
+    const a=src.selectionStart,b=src.selectionEnd;
+    if(e.shiftKey)lines(L=>L.map(l=>l.replace(/^ {1,2}/,'')));
+    else if(a!==b)lines(L=>L.map(l=>'  '+l));
+    else replace(a,b,'  ',a+2);
+    return;
+  }
+  /* Enter continua a lista ou a citação */
+  if(e.key==='Enter'&&!e.shiftKey&&!mod&&!e.isComposing&&src.selectionStart===src.selectionEnd){
+    const a=src.selectionStart,v=src.value,from=v.lastIndexOf('\n',a-1)+1;
+    const m=/^(\s*)([-*+] \[[ xX]\] |[-*+] |\d+[.)] |> )(.*)$/.exec(v.slice(from,a));
+    const inCode=(v.slice(0,from).match(/^ {0,3}(```|~~~)/gm)||[]).length%2;
+    if(m&&!inCode){
+      e.preventDefault();
+      if(!m[3].trim()){replace(from,a,'',from);return}
+      const next=m[2].replace(/\d+/,d=>+d+1).replace(/\[[xX]\]/,'[ ]');
+      const text='\n'+m[1]+next;
+      replace(a,a,text,a+text.length);
+    }
+  }
+  if(e.key!=='Shift')escaped=false;
+});
+
+/* ---------- arquivos ---------- */
+function noteTitle(){
+  const h=preview.querySelector('h1,h2,h3');
+  return (h&&h.textContent.trim())||'nota';
+}
+const slug=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'nota';
+function download(name,content,type){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type:type+';charset=utf-8'}));
+  a.download=name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+function exportMd(){render();download(slug(noteTitle())+'.md',src.value,'text/markdown')}
+function exportHtml(){
+  render();
+  const title=noteTitle();
+  const page=`<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}</title>
+<style>
+:root{color-scheme:light dark}
+body{max-width:760px;margin:0 auto;padding:32px 18px;font:16px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+${$('#mdcss').textContent.trim()}
+</style>
+</head>
+<body class="md">
+${markdown(src.value)}
+</body>
+</html>
+`;
+  download(slug(title)+'.html',page,'text/html');
+}
+$('#savemd').onclick=exportMd;
+$('#savehtml').onclick=exportHtml;
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();exportMd()}});
+
+function load(text){
+  src.value=text;src.scrollTop=preview.scrollTop=0;render();save();
+}
+$('#new').onclick=()=>{
+  if(src.value.trim()&&!confirm('Apagar a nota atual e começar outra? Baixe o .md antes se quiser guardá-la.'))return;
+  load('');if(main.className==='view')setMode('edit');src.focus();
+};
+const file=$('#file');
+async function openFile(f){
+  if(!f)return;
+  if(f.size>2e6){status.textContent='Arquivo grande demais (máximo de 2 MB).';return}
+  if(src.value.trim()&&!confirm(`Substituir a nota atual por "${f.name}"?`))return;
+  try{load((await f.text()).replace(/\r\n?/g,'\n'))}catch(e){status.textContent='Não foi possível ler o arquivo.'}
+}
+$('#openbtn').onclick=()=>file.click();
+file.onchange=()=>{openFile(file.files[0]);file.value=''};
+addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('Files'))e.preventDefault()});
+addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();openFile(e.dataTransfer.files[0])}});
+
+/* ---------- início ---------- */
+const saved=store.get('nota-md');
+src.value=saved??SAMPLE;
+setMode(store.get('nota-modo'));
+render();
+</script>
+</body>
+</html>
